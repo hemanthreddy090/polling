@@ -1,0 +1,1487 @@
+---
+title: "Wind Shear Analysis – `r params$mast`"
+subtitle: " "
+fontsize: 10pt
+output:
+  word_document:
+    reference_docx: "shear_report_template.docx"
+    fig_caption: yes
+  html_document:
+    df_print: paged
+    mathjax: https://d3eoax9i5htok0.cloudfront.net/mathjax/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML
+header-includes:
+  \usepackage{chngcntr}
+geometry: margin= 2cm
+params:
+  data: NA
+  date_min: NA
+  date_max: NA
+  len_data: NA
+  mast: NA
+  clientname: NA
+  session_token: NA
+  systems_name: NA
+  select_height: NA
+  tables_info: NA
+  len_wind_com: NA
+  master_tab_new: NA
+  new_heights: NA
+  checkbox_data: NA
+  current_ws_combination: NA
+  location_report: NA
+  system_type_1: NA
+  comb_selected_path: NA
+  
+always_allow_html: yes
+tables: yes
+---
+\counterwithin{REPORT}
+
+```{r setup, include=FALSE}
+
+knitr::opts_chunk$set(echo = TRUE)
+options(knitr.duplicate.label = "allow")
+
+fn1 = local({
+  i = 0
+  function(x) {
+    i <<- i + 1
+    paste('Figure 1.', i, ': ', x, sep = '')
+  }
+})
+
+fn2 = local({
+  bi = 0
+  function(x) {
+    bi <<- bi + 1
+    paste('Figure 2.', bi, ': ', x, sep = '')
+  }
+})
+
+fn3 = local({
+  ab = 0
+  function(x) {
+    ab <<- ab + 1
+    paste('Figure 3.', ab, ': ', x, sep = '')
+  }
+})
+
+fn4 = local({
+  f4 = 0
+  function(x) {
+    f4 <<- f4 + 1
+    paste('Figure 4.', f4, ': ', x, sep = '')
+  }
+})
+
+tn1 = local({
+  ta = 0
+  function(x) {
+    ta <<- ta + 1
+    paste('Table 1.', ta, ': ', x, sep = '')
+  }
+})
+
+tn2 = local({
+  ta = 0
+  function(x) {
+    ta <<- ta + 1
+    paste('Table 2.', ta, ': ', x, sep = '')
+  }
+})
+
+
+tn3 = local({
+  ti = 0
+  function(x) {
+    ti <<- ti + 1
+    paste('Table 3.', ti, ': ', x, sep = '')
+  }
+})
+
+tn4 = local({
+  ti = 0
+  function(x) {
+    ti <<- ti + 1
+    paste('Table 4.', ti, ': ', x, sep = '')
+  }
+})
+
+
+```
+
+
+```{r include=FALSE}
+
+library(huxtable)
+library(tidyverse)
+library(flextable)
+library(magick)
+library(knitr)
+library(greekLetters)
+library(officer)
+
+```
+
+
+```{r include=FALSE}
+
+params$data -> data1 
+params$date_min -> date_min
+params$date_max -> date_max
+params$len_data -> len_data
+data1$mastname -> mast_name
+data1$clientname -> clientname
+params$session_token -> session_token
+params$systems_name -> systems_name 
+params$select_height -> select_height
+params$tables_info -> tables_info 
+params$len_wind_com ->  len_wind_com
+params$new_heights -> new_heights
+params$master_tab_new -> master_tab_new
+params$checkbox_data -> checkbox_data 
+params$current_ws_combination -> current_ws_combination
+params$location_report->location_report
+params$system_type_1->system_type_1
+params$comb_selected_path -> comb_path 
+
+paste0(new_heights,collapse=", ") -> new_heights2 
+# clientname contains client name as well as mastname, so we split to extract the clientname.
+clientname %>%
+  str_split("[.]") %>%
+      unlist() -> clientname1
+
+readRDS(paste0(session_token, "/Report_Tables.rds")) -> table_list
+
+print(mast_name)
+
+paste0(session_token,"/Shear Analysis/01 Plots/Constant/",comb_path) -> constant_path
+paste0(session_token,"/Shear Analysis/01 Plots/Direction/",comb_path) -> direction_path
+paste0(session_token,"/Shear Analysis/01 Plots/Direction/",comb_path) -> by_direction_distribution_path
+paste0(session_token,"/Shear Analysis/01 Plots/Direction/ByDirection-Plots/",comb_path) -> by_direction_path
+paste0(session_token,"/Shear Analysis/01 Plots/Extrapolation-Outputs/",comb_path) -> extrapolation_output_path
+paste0(session_token,"/Shear Analysis/01 Plots/Hour/",comb_path) -> hour_path
+paste0(session_token,"/Shear Analysis/01 Plots/Hour/",comb_path) -> by_hour_distribution_path 
+paste0(session_token,"/Shear Analysis/01 Plots/Hour/ByHour-Plots/",comb_path) -> by_hour_path
+paste0(session_token,"/Shear Analysis/01 Plots/Month/",comb_path) -> month_path
+paste0(session_token,"/Shear Analysis/01 Plots/Month/",comb_path) -> by_month_distribution_path
+paste0(session_token,"/","Shear Analysis/01 Plots/Timestamp/",comb_path) -> timestamp_path
+paste0(session_token,"/","Shear Analysis/01 Plots/Timestamp/",comb_path) -> by_timestamp_path
+
+if (system_type_1 == "masts") {
+  system_type <- "Mast:"
+} else if (system_type_1 == "lidars") {
+  system_type <- "LiDAR:"
+} else {
+  system_type <- "SoDAR:"
+}
+if (system_type == "Mast:") {
+  system_type1 <- "Meteorological Mast"
+} else if (system_type == "LiDAR:") {
+  system_type1 <- "Light Detection and Ranging"
+} else {
+  system_type1 <- "Sound Detection and Ranging"
+}
+
+
+```
+*Report of the Wind Shear Analysis for `r paste(data1$sitename) ` Measurement System in `r location_report`*
+
+#### Report Details 
+```{r,ft.align="left", warning=FALSE, echo=FALSE,error=FALSE,message=FALSE}
+
+# Name of document changed acc to this format: “WP-CLIENT-MAST-Shear Report_DDMMMYY”
+tibble(r1=c('Document:','Written by:','Reviewed by:','Approved by:','Date of issue:','Status:'),               c1= c(paste0("WP","-",mast_name,"-Shear Report_",format(Sys.time(),'%d-%m-%Y')) , "Automatically Generated Report"," "," ", format(Sys.time(), '%d-%m-%Y'), 'First Issue')) %>%
+   rename(" "="r1","  "="c1") -> htt1
+as_hux(htt1) -> ht1
+std_border = fp_border(color="white")
+width(ht1) <- 2
+wrap(ht1) <- TRUE
+ht1 %>%
+  slice(-1) %>%
+  set_font_size(value = 6) %>%
+  set_bold(everywhere, col = 1, TRUE) %>%
+  set_col_width(col = 5, value = 5) %>%
+  set_all_borders(brdr(0.4, "solid", "black"))%>%
+  set_col_width(col = 1, value = 1.2) %>%
+  set_col_width(col = 2, value = 5) -> ht2
+  # merge_cells(4, 2:4) -> ht2
+ht3 <- set_wrap(ht2, 1:6, 1:2, c(TRUE, TRUE))
+ht3 %>% 
+  flextable::flextable(cheight = 0.5) %>% 
+  flextable::width(j=1, width = 1.2) %>% 
+  flextable::width(j=2, width = 5) %>%
+  delete_part( part = "header") %>% 
+  hline( part="all", border = std_border ) %>% 
+  vline( part="all", border = std_border ) %>% 
+  flextable::valign(valign = "top", part = "all") %>% 
+  border_outer(  border = std_border , part = "all") %>% 
+  flextable::align(align = "left") %>% 
+  flextable::align_text_col(align = "left") %>%
+  fontsize( size = 8) %>% 
+  flextable::font(fontname = 'Poppins') -> ht3
+ht3 %>% 
+  padding(padding = 0, part = "all") 
+
+```
+#### Customer Details
+```{r,ft.align="left", warning=FALSE, echo=FALSE,error=FALSE,message=FALSE}
+
+df <- tables_info$client_information
+# tibble(x = c("Entity:","Address:","Contact:"),
+#        y = c(" "," "," ")) %>%
+#    rename(" "="x","  "="y") -> cust_table
+as_hux(df) -> ct1
+std_border = fp_border(color="white")
+width(ct1) <- 0.3
+wrap(ct1) <- TRUE
+ct1 %>%
+  slice(-1) %>%
+  set_font_size(value = 7) %>%
+  set_bold(everywhere, col = 1, TRUE) %>%
+  set_col_width(col = 1, value = 1.2) %>%
+  set_col_width(col = 2, value = 5) -> ct2
+  # merge_cells(4, 2:4) -> ht2
+# ct3 <- set_wrap(ct2, 1:6, 1:2, c(TRUE, TRUE))
+ct2 %>% 
+  flextable::flextable(cheight = 0.5)  %>%
+  flextable::width(j=1, width = 1.2) %>% 
+  flextable::width(j=2, width = 5) %>%
+  delete_part( part = "header") %>% 
+  hline( part="all", border = std_border ) %>% 
+  vline( part="all", border = std_border ) %>% 
+  flextable::valign(valign = "top", part = "all") %>% 
+  border_outer(  border = std_border , part = "all") %>% 
+  fontsize( size = 8) %>% 
+  flextable::align(align = "left") %>% 
+  flextable::align_text_col(align = "left") %>%
+  flextable::font(fontname = "Poppins") -> ct2
+ct2 %>% 
+  padding(padding = 0, part = "all")  
+```
+#### Issue History 
+```{r,ft.align="left", warning=FALSE, echo=FALSE,error=FALSE,message=FALSE}
+tibble(x = c(format(Sys.time(), '%d-%m-%Y')),
+       y = c("First issue")) %>%
+  rename(" "="x","  "="y") -> issue_table
+as_hux(issue_table) -> it1
+std_border = fp_border(color="white")
+width(it1) <- 0.3
+wrap(it1) <- TRUE
+it1 %>%
+  slice(-1) %>%
+  set_font_size(value = 7) %>%
+  set_bold(everywhere, col = 1, TRUE) %>%
+  set_col_width(col = 1, value = 1.2) %>%
+  set_col_width(col = 2, value = 5) -> it2
+  # merge_cells(4, 2:4) -> ht2
+# it3 <- set_wrap(it2, 1:6, 1:2, c(TRUE, TRUE))
+it2 %>% 
+  # set_font(row = everywhere, col = everywhere, "Poppins")
+  flextable::flextable(cheight = 0.5)  %>%  
+  flextable::width(j=1, width = 1.2) %>% 
+  flextable::width(j=2, width = 5) %>%
+  delete_part( part = "header") %>% 
+  hline( part="all", border = std_border ) %>% 
+  vline( part="all", border = std_border ) %>% 
+  flextable::valign(valign = "top", part = "all") %>% 
+  border_outer(  border = std_border , part = "all") %>% 
+  fontsize( size = 8) %>% 
+  flextable::align(align = "left") %>% 
+  flextable::align_text_col(align = "left") %>%
+  flextable::font(fontname = "Poppins") -> it2
+it2 %>% 
+  padding(padding = 0, part = "all")  
+
+```
+\
+
+
+
+\
+
+
+This document is commercial-in-confidence. The recipient of this document agrees to hold all information presented within as confidential and agrees not to use or disclose or allow to use or disclosure of the said information to unauthorized parties, directly or indirectly, irrespective of the acceptance or rejection of the document or at any time before, during or after an agreement has been reached, without prior written consent.
+
+\newpage
+
+##### Contents
+
+List of Figures
+
+List of Tables
+
+Abbreviations and Acronyms
+
+Executive Summary	
+
+1 &emsp; Introduction	
+
+&emsp;&emsp;1.1 &emsp;Settings Used in the analysis	
+
+&emsp;&emsp;1.2 &emsp;Sensor Combination Selection	
+
+&emsp;&emsp;1.3	&emsp;Vertical Shear Results for primary combination	
+
+&emsp;&emsp;&emsp;1.3.1	&emsp;Constant Profile	
+
+&emsp;&emsp;&emsp;1.3.2	&emsp;Shear by Hour of the day	
+
+&emsp;&emsp;&emsp;1.3.3	&emsp;Shear by Month of the year	
+
+&emsp;&emsp;&emsp;1.3.4	&emsp;Shear by Month and Hour of day	
+
+&emsp;&emsp;&emsp;1.3.5	&emsp;Shear by Wind Direction	
+
+&emsp;&emsp;&emsp;1.3.6	&emsp;Time Series Shear	
+
+&emsp;&emsp;1.4	&emsp;Sheared Wind Speeds at target height
+
+&emsp;&emsp;&emsp;1.4.1	&emsp;Overview of Target Height Wind Speeds
+
+&emsp;&emsp;&emsp;1.4.2	&emsp;Target Height - `r paste0(select_height,"m")`	
+
+&emsp;&emsp;&emsp;1.4.3	&emsp;Selection of Methods	
+
+&emsp;&emsp;&emsp;1.4.4	&emsp;Final Sheared Wind Speeds	
+
+2	&emsp; References	
+
+3 &emsp; Background To Wind Pioneers	 
+
+\newpage
+
+##### LIST OF FIGURES
+
+```{r results='asis', echo=FALSE}
+
+# Load your data
+wind_comb_data1 <- tables_info$wind_com_info
+
+# Create the base figure caption
+list_of_figures_text <- ""
+
+# Generate subplot labels dynamically (A, B, C, etc.)
+subplot_labels <- LETTERS[seq_along(wind_comb_data1)]
+  
+
+# Append each combination with a formatted label
+for (i in seq_along(wind_comb_data1)) {
+  txt <- wind_comb_data1[[i]]
+  label <- sub(":.*", "", txt)
+  numbers <- gsub("[^0-9 ]", "", sub(".*:", "", txt))
+  numbers <- gsub(" +", ",", trimws(numbers))
+  
+  
+  list_of_figures_text <- paste0(
+    list_of_figures_text, 
+    "* Figure 1.1", subplot_labels[i], ": Vertical Shear Profile for ", paste0(label, ": ", numbers), "\n\n"
+  )
+}
+
+# Print the final list of figures
+cat(list_of_figures_text)
+```
+
+* Figure 1.2: Vertical Shear Profile 
+
+* Figure 1.3: Diurnal Shear Variation 
+
+* Figure 1.4: Diurnal Shear Variation – Frequency Distribution Plot
+
+* Figure 1.5: Monthly Shear Variation 
+
+* Figure 1.6: Monthly Distribution of Alpha
+
+* Figure 1.7: Monthly Shear Variation at – Frequency Distribution Plot
+
+* Figure 1.8: Shear Variation by Month and Hour of the Day
+
+* Figure 1.9: Directional Variation of Wind Shear – Windrose Plot
+
+* Figure 1.10: Directional Variation of Wind Shear – Proportional Plot
+
+* Figure 1.11: Directional Variation of Wind Shear – Frequency Distribution Plot
+
+* Figure 1.12: Frequency distribution of shear
+
+* Figure 1.13: Time Series Variation of Power Law Shear Alpha
+
+* Figure 1.14: Wind Speed estimates based on different approaches considered (Power Law) for `r paste0(select_height,"m")`
+
+<!-- Figure 1.15: Wind Speed estimates based on different approaches considered (Log Law) for `r paste0(select_height,"m")` -->
+\newpage
+##### LIST OF TABLES 
+
+* Table 1-1: Settings used in Shear Analysis
+
+* Table 1-2: Power Law Shear Alpha and z0 estimates for Sensor Height Combinations (Constant Profile)
+
+* Table 1-3: Variation of Power Law Shear Alpha and z0 by Hour
+
+* Table 1-4: Variation of Power Law Shear Alpha and z0 by Month
+
+* Table 1-5: Variation of Alpha by Month and Hour of Day
+
+* Table 1-6: Variation of Alpha based on Direction Sector
+
+* Table 1-7: Wind Speed estimates for different Methods at Target Heights
+
+* Table 1-8: Methods selected for Wind Speed estimation at Target Heights
+
+* Table 1-9: Final Sheared Wind Speeds at Target Heights
+
+\newpage
+
+##### ABBREVIATIONS AND ACRONYMS
+
+```{r,ft.align="left", echo=FALSE,warning=FALSE,error=FALSE,message=FALSE}
+
+tibble(x = c("Vref:", paste0("Z","ref:"), paste0("Z","\U2080",":"),"Z:", paste0("\U03B1"," (Alpha):"), system_type,"Log Law:", "MoMM:","IEC:"),
+       y = c("Wind Speed at Reference Height","Reference Height","Roughness Length",
+              "Height above Ground",
+              "Power Law Shear α (Alpha)",
+                system_type1,
+              "Logarithmic Law",
+              "Mean of Monthly Means","International Electrotechnical Commission")) %>%
+  rename(" "="x","  "="y")-> abb_table
+
+std_border = fp_border(color="white")
+as_hux(abb_table) -> abb_table
+width(abb_table) <- 0.3
+wrap(abb_table) <- TRUE
+abb_table %>%
+  slice(-1) %>%
+  set_font_size(value = 7) %>%
+  # set_bold(everywhere, col = 1, TRUE) %>%
+  set_col_width(col = 1, value = 1.2) %>%
+  set_col_width(col = 2, value = 5) -> abb_table
+abb_table %>% 
+  flextable::flextable(cheight = 0.5) %>%
+  delete_part( part = "header") %>%
+  flextable::width(j=1, width = 1.2) %>% 
+  flextable::width(j=2, width = 5) %>%
+  flextable::align(align = "left") %>%
+  flextable::valign(valign = "top", part = "all") %>%
+  hline( part="all", border = std_border ) %>% 
+  vline( part="all", border = std_border ) %>% 
+  border_outer(border = std_border , part = "all") %>% 
+  # flextable::italic(italic = TRUE, part = "body") %>% 
+  fontsize(size = 9) %>%
+  flextable::color(color = "#404041") %>%
+  flextable::font(fontname = 'Poppins') %>% 
+  flextable::compose(
+    j = 1, i = 1,  # Apply only to the first row
+    value = as_paragraph(
+      as_chunk("V"), as_sub("ref")
+    ), part = "body"
+  ) %>% 
+  flextable::compose(
+    j = 1, i = 2,  # Apply only to the first row
+    value = as_paragraph(
+      as_chunk("Z"), as_sub("ref")
+    ), part = "body"
+  )-> abb_table
+abb_table %>% 
+  padding(padding = 0, part = "all")  
+
+
+```
+
+\newpage
+
+#####  Executive Summary
+The report gives an overview on the variation of shear on site for `r mast_name` measurement system.The `r mast_name` measurement system has data from `r format(as.Date(date_min),"%d %b %Y")` to `r format(as.Date(date_max),"%d %b %Y")` and the raw data files has been Provided to Wind Pioneers by the Client.
+
+_**Summary of key Results**_  
+
+  *	The shear profile was analysed for multiple combination of heights considering Power Law and Log Laws;
+  *	Each law was applied in a range of different ways. The simplest approach assumed a single constant relationship for shear across the period of measurements. 
+  * More detailed approaches were considered whereby the measurement data set was split by property and variation in wind shear was analysed. This includes:
+    +	Hour of the day to capture diurnal variation.
+    +	Month of the year to capture season variation.
+    +	Wind direction sector to capture local influences.
+    +	Hour of the day and month of the year to capture both diurnal and seasonal variation.
+    +	Time series whereby shear relationship is calculated for each time stamp.
+  *	The shear from all the methods for each of the height combinations were used for extrapolating the wind speeds to the target heights.
+  * Suitable approaches were selected and the sheared wind speeds at target heights from the selected approaches were ensembled to estimate the final MoMM at the target heights.
+  * The final MoMM wind speed at the target heights were calculated to be:
+
+
+ 
+```{r echo=FALSE,warning=FALSE,results='asis'}
+
+df <- tables_info$basic_info
+
+names(df) <- gsub("\\.", " ", names(df))
+std_border = fp_border(color="black")
+df <- as_hux(df)
+df %>%
+      set_all_padding(10) %>%
+      set_outer_padding(0) %>%
+      set_width(0.6) %>%
+      set_position("center")%>%
+      map_align(by_cols("center", "center", "center", "center"))%>%
+      set_col_width(c(0.5))%>%
+      set_all_borders(brdr(0.4, "solid", "black"))%>%
+      set_background_color(1 , 1:ncol(df),"#FCF1DA") -> df1
+df1 %>% 
+    flextable::flextable(cwidth = 1,cheight = 0.5) %>%  
+    delete_part( part = "header") %>% 
+    flextable::font(fontname = "Poppins") %>%
+    bg(1 , 1:ncol(df1),bg = "#FCF1DA") %>% 
+    hline( part="all", border = std_border ) %>% 
+    vline( part="all", border = std_border ) %>% 
+    fontsize( size = 9) %>% 
+    align_text_col(align = "center") %>% 
+    # set_position("center") %>% 
+    border_outer(  border = std_border , part = "all") -> df1
+
+df1 <- merge_v(df1, j = "Measurement System")
+df1 <- merge_v(df1, j = "System Heights [m]")
+
+df1 %>% 
+  padding(padding = 0, part = "all") 
+```
+
+\newpage
+
+# INTRODUCTION
+
+The vertical shear profile is estimated using Log Law and Power Law.
+
+**_Logarithmic Law_**
+
+The wind speed at a height is estimated as a function of height above ground Z and a roughness length Zo.
+
+$$
+V(z)=V_{ref}\frac{\ln(\frac{z}{z_0})}{\ln(\frac{z_{ref}}{z_0})}
+$$    
+The reference speed Vref is the known wind speed at reference height Zref. The logarithmic law is not suitable for negative shear profiles where wind speeds are decreasing with height.
+
+**_Power Law_**
+
+The IEC standards use power law in their calculations and assumes a normal wind profile model. The assumed wind profile is used to define the average vertical wind shear across the rotor swept area. The wind profile V(z) denotes the average wind speed as a function of height, Z, above the ground. In case of the standard wind turbine classes, the normal wind speed profile shall be given by the power law:
+$$
+V(z)=V_{ref}(\frac{z}{z_{ref}})^\alpha
+$$
+In the above expression, α denotes the power law coefficient and is commonly referred to as wind shear alpha(α).
+Each method can be applied in a range of different ways. The simplest approach is to assume a single constant relationship for shear across the period of measurements. More detailed approaches are to split the data set by property and calculate shear alpha for each property. This includes:
+
+  *	Hour of the day to capture diurnal variation
+  *	Month of the year to capture season variation
+  *	Wind direction sector to capture local influences
+  *	Hour of the day and month of the year to capture both diurnal and seasonal variation
+  * Time series whereby shear relationship is calculated for each time stamp. 
+  
+Each approach has advantages and disadvantages depending on the measurement's nature and location.
+`r mast_name` measurement system data from `r format(as.Date(date_min),"%d %b %Y")` to `r format(as.Date(date_max),"%d %b %Y")`and the raw data files has been Provided to Wind Pioneers by the Client.  The shear analysis is performed using power and log laws, considering multiple approaches and wind speed combinations.
+
+\
+
+\newpage
+
+## Setting Used for Shear Analysis
+The following settings have been applied to the data sets for shear analysis.
+```{r echo=FALSE,warning=FALSE,results='asis'}
+
+
+df <- tables_info$shear_data_analy
+
+names(df) <- gsub("\\.", " ", names(df))
+
+sensor_combination <- gsub(",", " ", df[[2]][[7]])
+sensor_combination ->df[[2]][[7]]
+
+sensor_combination1 <- gsub("_", ",", df[[2]][[7]])
+sensor_combination1 ->df[[2]][[7]]
+
+sensor_combination2 <- gsub("_", ",", df[[2]][[8]])
+sensor_combination2 ->df[[2]][[8]]
+
+sensor_combination3 <- gsub("Combination \\(s\\)", "Combination(s)", df[[1]][[7]])
+sensor_combination3 ->df[[1]][[7]]
+
+std_border = fp_border(color="black")
+
+df <- as_hux(df)
+
+df %>%
+      set_all_padding(10) %>%
+      set_outer_padding(0) %>%
+      set_width(0.6) %>%
+      set_position("center")%>%
+      map_align(by_cols("center", "center", "center", "center"))%>%
+      set_col_width(c(0.6))%>%
+      set_all_borders(brdr(0.4, "solid", "black"))%>%
+      set_background_color(1 , 1:ncol(df),"#FCF1DA") -> df1
+df1 %>% 
+    flextable::flextable(cwidth = 2.5,cheight = 0.5) %>%  
+    delete_part( part = "header") %>% 
+    flextable::font(fontname = "Poppins") %>%
+    bg(1 , 1:ncol(df1),bg = "#FCF1DA") %>% 
+    hline( part="all", border = std_border ) %>% 
+    vline( part="all", border = std_border ) %>% 
+    fontsize( size = 9) %>% 
+    align_text_col(align = "center") %>% 
+    border_outer(  border = std_border , part = "all") -> df1
+
+df1 %>% 
+  padding(padding = 0, part = "all") 
+
+```
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;*`r tn1("Settings used in Shear Analysis")`*
+
+
+
+
+## Sensor Combination Selection
+In this analysis, the following sensor height combinations were considered.
+
+```{r echo=FALSE,warning=FALSE,results='asis'}
+table_list$constant_report_table %>% 
+  mutate(`Sensor Height Combinations` = Combination) %>%
+  select(-c("Combination")) %>% 
+  select(c('Sensor Height Combinations', 'Power Law Shear Alpha', 'z0 [m]') )-> df
+
+df %>% mutate(`z0 [m]` = df$`z0 [m]` %>% as.numeric() %>%  round(3) %>% as.character()) -> df
+df %>% mutate(`Sensor Height Combinations` = gsub("_", ", ",`Sensor Height Combinations`))->df
+
+df %>%
+  rename("Shear Alpha(α)" = "Power Law Shear Alpha") -> df
+
+# paste0("Z","\U2080",":")
+
+df %>%
+  setNames(sub("z0 \\[m\\]", "z\U2080 [m]", names(.))) -> df
+
+names(df) <- gsub("\\.", " ", names(df))
+std_border = fp_border(color="black")
+df <- as_hux(df)
+df %>%
+      set_all_padding(10) %>%
+      set_outer_padding(0) %>%
+      set_width(0.6) %>%
+      set_position("center")%>%
+      map_align(by_cols("center", "center", "center", "center"))%>%
+      set_col_width(c(0.5))%>%
+      set_all_borders(brdr(0.4, "solid", "black"))%>%
+      set_align(everywhere,everywhere, "centre") %>%
+      set_background_color(1 , 1:ncol(df),"#FCF1DA") -> df1
+df1 %>%
+    flextable::flextable(cwidth = 2.2,cheight = 0.5) %>%
+    delete_part( part = "header") %>%
+    flextable::font(fontname = "Poppins") %>%
+    flextable::width(j = 2, width = 1) %>%
+    flextable::width(j = 3, width = 1) %>%
+    bg(1 , 1:ncol(df1),bg = "#FCF1DA") %>%
+    hline( part="all", border = std_border ) %>%
+    vline( part="all", border = std_border ) %>%
+    fontsize( size = 9) %>%
+    align_text_col(align = "center") %>%
+    border_outer(  border = std_border , part = "all") -> df1
+
+df1 %>%
+  padding(padding = 0, part = "all")
+
+```
+*`r tn1("Shear Alpha(α) and z\U2080 [m] estimates for Sensor Height Combinations (Constant Method)")`*
+<!-- # ```{r warning = FALSE,echo=FALSE, message = FALSE} -->
+
+<!-- image_read(paste0(constant_path, "/",systems_name,"-ShearByConstant-Scatter-Plot.png")) %>% -->
+<!--   image_scale("x950") %>% -->
+<!--   image_border(color = "#ffbf00", -->
+<!--              geometry = "10x10") -> const -->
+
+<!-- image_append(const) -->
+<!-- # knitr::include_graphics(paste0(constant_path, "/", "Constant_plot.png")) -->
+<!-- ``` -->
+<!-- &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; `r fn1("Vertical Shear Profile for Combination 1")` -->
+
+\
+
+<!-- \ -->
+
+
+<!-- ```{r warning = FALSE,echo=FALSE, message = FALSE} -->
+
+
+<!-- image_read(paste0(constant_path, "/",systems_name,"-ShearByConstant-Scatter-Plot.png")) %>% -->
+<!--   image_scale("x1000") %>% -->
+<!--   image_border(color = "#ffbf00", -->
+<!--              geometry = "15x15") -> const -->
+
+<!-- image_append(const) -->
+<!-- # knitr::include_graphics(paste0(constant_path, "/", "Constant_plot.png")) -->
+<!-- ``` -->
+<!-- &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; `r fn1("Vertical Shear Profile for Combination 2")` -->
+
+```{r results='asis', constant_plot_dynamically, include=FALSE, echo=TRUE}
+
+out = NULL
+
+table_list$constant_report_table %>% pull(`Combination`) %>% unique() -> constnat_list
+for (i in 1:length(constnat_list)) {
+    txt <- wind_comb_data1[[i]]
+    label <- sub(":.*", "", txt)
+    numbers <- gsub("[^0-9 ]", "", sub(".*:", "", txt))
+    numbers <- gsub(" +", ",", trimws(numbers))
+    
+    paste0(session_token,"/Shear Analysis/01 Plots/Constant/",constnat_list[i],"/Constant-Shear-Profile-Plot.png") -> shear_img
+    knit_expanded <- paste0("\n```{r results='asis', echo = FALSE}\n\n image_append(image_read('",shear_img,"') %>% image_scale('x700') %>% image_border(color = '#404041',geometry = '0.5x0.5'))\n\n```")
+    # knit_expanded_1 <- paste0("\n```{r results='asis', echo = FALSE}\n\ncat(paste0('Figure 1.1',LETTERS[",i,"],' Vertical Shear Profile for ', label, ': ', numbers))\n\n```")
+    knit_expanded_1 <- paste0("\n\n Figure 1.1", LETTERS[i], " Vertical Shear Profile for ",label,": ",numbers,"\n\n")
+    out = c(out, knit_expanded)
+    out = c(out, knit_expanded_1)
+}
+```
+`r paste(knit(text = out), collapse = '\n')`
+ 
+ 
+
+
+## Vertical Shear Results for primary combination
+
+The vertical shear is analysed using several Multiple combinations and the results for the primary sensor combination are shown below.
+
+### Constant Profile
+
+The constant shear alpha and Z0 estimated for the primary combination is xxx and yyy respectively. 
+
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+
+tryCatch({
+image_read(paste0(constant_path, "/","Constant-Shear-Profile-Plot.png")) %>%
+  image_scale("x1000") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") -> const
+
+image_append(const)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+# knitr::include_graphics(paste0(constant_path, "/", "Constant_plot.png"))
+
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;*Figure 1.2 Vertical Shear Profile*
+
+\
+
+###	Shear by Hour of the Day
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+tryCatch({
+image_read(paste0(hour_path, "/","ByHour-Diurnal-Shear-Plot.png")) %>%
+  image_scale("x650") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") -> byhour
+
+
+image_append(byhour)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *Figure 1.3 Diurnal Shear Variation*
+
+\
+
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+tryCatch({
+image_read(paste0(by_hour_distribution_path, "/","ByHour-Distribution-Plots.png")) %>%
+  image_scale("x985") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+    
+
+# image_append(byhour)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *Figure 1.4  Frequency Distribution of Diurnal Shear Variation*
+
+```{r echo=FALSE,warning=FALSE,results='asis'}
+
+df <- table_list$byhour_report_table %>% 
+  filter(`Combination` == comb_path) %>% 
+  select(-c("Combination"))
+
+df %>% mutate_if(is.character, as.numeric) -> df
+
+ max(df$`Power Law Shear Alpha`, na.rm = T)-> max_1
+ min(df$`z0 [m]`, na.rm = T)-> min_2
+ max(df$`z0 [m]`, na.rm = T)-> max_2
+ min(df$`Power Law Shear Alpha`, na.rm = T)-> min_1
+ 
+colourer_1 <- col_numeric(
+  palette = c("#F1F1F1", "#F9BD53"),
+  domain = c(max_1, min_1)
+)  
+colourer_2 <- col_numeric(
+  palette = c("#F1F1F1", "#F9BD53"),
+  domain = c(max_2, min_2)
+) 
+names(df) <- gsub("\\.", " ", names(df))
+std_border = fp_border(color="black")
+# df <- as_hux(df)
+# 
+# df %>%
+#       set_all_padding(10) %>%
+#       set_outer_padding(0) %>%
+#       set_width(0.6) %>%
+#       set_position("center")%>%
+#       map_align(by_cols("center", "center", "center", "center"))%>%
+#       set_col_width(c(0.5))%>%
+#       set_all_borders(brdr(0.4, "solid", "black"))%>%
+#       set_align(everywhere,everywhere, "centre") %>%
+#       set_background_color(1 , 1:ncol(df),"#fff2ba") -> df1
+# df1 %>%
+#     flextable::flextable(cwidth = 1.5,cheight = 0.5) %>%
+#     delete_part( part = "header") %>%
+#     flextable::font(fontname = "Poppins") %>%
+#     bg(1 , 1:ncol(df1),bg = "#fff2ba") %>%
+#     hline( part="all", border = std_border ) %>%
+#     vline( part="all", border = std_border ) %>%
+#     fontsize( size = 9) %>%
+#     align_text_col(align = "center") %>%
+#     border_outer(  border = std_border , part = "all") -> df1
+# df1 %>%
+#   padding(padding = 0, part = "all")
+df %>% 
+  flextable::flextable(cwidth = 1.5,cheight = 0.5) %>%  
+  bg(j = c(
+    "Power Law Shear Alpha"
+  ),
+  bg = colourer_1, part = "body"
+  ) %>% 
+  bg(j = c(
+    "z0 [m]" 
+  ),
+  bg = colourer_2, part = "body"
+  ) %>% 
+
+    # delete_part( part = "header") %>%
+   flextable::font(fontname = "Poppins",part="header") %>% 
+   # delete_part( part = "header") %>% 
+  fontsize(size = 9, part = "header") %>% 
+  flextable::font(fontname = "Poppins") %>%
+  flextable::align(align = "center", part = "all") %>% 
+  bg(1 , 1:ncol(df),bg = "#FCF1DA",part = "header") %>%
+  hline( part="all", border = std_border ) %>% 
+  vline( part="all", border = std_border ) %>% 
+  fontsize(size = 9) %>% 
+  align_text_col(align = "center") %>% 
+  border_outer(border = std_border , part = "all")->df1
+df1%>% 
+      padding(padding = 0, part = "all")
+  
+```
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *`r tn1(paste0("Variation of Power Law Shear Alpha and z~0~ by Hour"))`*
+
+### Shear by Month of the Year
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+tryCatch({
+image_read(paste0(month_path, "/","ByMonth-Bar-Graph.png")) %>%
+  image_scale("x650") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") -> bymonth
+
+image_append(bymonth)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+```
+&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; *Figure 1.5 Monthly Shear Variation*
+
+\
+
+```{r echo=FALSE,warning=FALSE,results='asis'}
+
+df <- table_list$bymonth_report_table %>% 
+  filter(`Combination` == comb_path) %>% 
+  select(-c("Combination"))
+
+df %>% mutate_if(is.character, as.numeric) -> df
+
+#finding max and min 
+max(df$`Power Law Shear Alpha`, na.rm = T)-> max_1
+min(df$`z0 [m]`, na.rm = T)-> min_2
+max(df$`z0 [m]`, na.rm = T)-> max_2
+min(df$`Power Law Shear Alpha`, na.rm = T)-> min_1
+#adding colours
+colourer_1 <- col_numeric(
+  palette = c("#F1F1F1", "#F9BD53"),
+  domain = c(max_1, min_1)
+)  
+colourer_2 <- col_numeric(
+  palette = c("#F1F1F1", "#F9BD53"),
+  domain = c(max_2, min_2)
+) 
+
+
+names(df) <- gsub("\\.", " ", names(df))
+std_border = fp_border(color="black")
+df %>% 
+  flextable::flextable(cwidth = 1.5,cheight = 0.5) %>%  
+  bg(j = c(
+    "Power Law Shear Alpha"
+  ),
+  bg = colourer_1, part = "body"
+  ) %>% 
+  bg(j = c(
+    "z0 [m]"
+  ),
+  bg = colourer_2, part = "body"
+  ) %>% 
+   #delete_part( part = "header") %>%
+   flextable::font(fontname = "Poppins",part="header") %>% 
+   fontsize(size = 9, part = "header") %>% 
+  flextable::font(fontname = "Poppins") %>%
+  flextable::align(align = "center", part = "all") %>% 
+  bg(1 , 1:ncol(df),bg = "#FCF1DA",part="header") %>%
+  hline( part="all", border = std_border ) %>% 
+  vline( part="all", border = std_border ) %>% 
+  fontsize( size = 9) %>% 
+  align_text_col(align = "center") %>% 
+  border_outer(  border = std_border , part = "all")->df1
+df1%>% 
+      padding(padding = 0, part = "all")
+
+```
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *`r tn1(paste0("Variation of Power Law Shear Alpha and z~0~ by Month"))`*
+
+\
+
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+tryCatch({
+image_read(paste0(month_path, "/","ByMonth-Ridgeline-Plot.png")) %>%
+  image_scale("x1000") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") -> bymonth
+
+image_append(bymonth)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *Figure 1.6 `r paste0("Monthly Distribution of Alpha")`*
+
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+tryCatch({
+image_read(paste0(by_month_distribution_path, "/","ByMonth-Distribution-plots.png")) %>%
+  image_scale("x1000") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") -> bymonth
+
+image_append(bymonth)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *Figure 1.7 Frequency Distribution Plot of Monthly Shear Variation*
+
+\
+
+\newpage
+
+### Shear by Month and Hour of Day
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+tryCatch({
+image_read(paste0(hour_path, "/","ByHour-Monthly-Diurnal-Profiles.png")) %>%
+  image_scale("x600") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") -> bymonthhour
+
+image_append(bymonthhour)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *Figure 1.8 `r paste0("Shear Variation by Month and Hour of the Day")`*
+
+\
+
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+table_list$bymonthhourtable %>% 
+  filter(`Combination` == comb_path) %>% 
+  select(-c("Combination")) %>% 
+  pivot_longer(-Hour) %>%
+  mutate(name = name %>% factor(levels = c(month.abb, "All"))) %>% 
+  mutate(Hour = Hour %>% factor(levels = c(0:23, "All")) %>% fct_rev())%>%as.data.frame() -> df
+#idx <- sapply(df, class)=="numeric"
+#df[, idx] <- lapply(df[, idx], function(x) trimws(format(round(x), nsmall=3)))
+df$value = as.numeric(format(round(df$value, 3), nsmall = 3))
+df %>% drop_na() -> df
+df %>%
+  ggplot(aes(name,Hour, fill = value)) +
+  geom_tile() +
+  scale_fill_continuous(high = "#F9BD53", low = "#F1F1F1")+
+  geom_text(aes(label = format(round(df$value, 3), nsmall = 3)), size = 2) +
+  scale_x_discrete(position = "top") +
+  labs(x = NULL,
+       y = NULL,
+      fill= "Power Law\nShear Alpha\n") +
+  theme(panel.grid.major = element_blank(),
+        panel.grid.minor = element_blank(),
+        panel.border = element_rect(fill=NA,color="white", size=0.5, linetype="solid"),
+        axis.line = element_blank(),
+        axis.ticks = element_blank(),
+        panel.background = element_rect(fill="white"),
+        plot.background = element_rect(fill="white"),
+        legend.position = "right", 
+         legend.title = element_text(face = "bold", size =7),
+        axis.text = element_text(color="black", size=6))-> bymonth_hour_table
+ggsave(paste0(session_token, "/bymonth_hour_table.jpg"),bymonth_hour_table)-> bymonth_hour_table_saved_plot
+image_read(paste0(session_token, "/bymonth_hour_table.jpg")) %>% image_scale("1500") #image_scale("1500x1500")  Center align table
+
+ # df <- as_hux(df)
+
+# df %>%
+#       set_all_padding(10) %>%
+#       set_outer_padding(0) %>%
+#       set_width(0.6) %>%
+#       set_position("center")%>%
+#       map_align(by_cols("center", "center", "center", "center"))%>%
+#       set_col_width(c(0.5))%>%
+#       set_all_borders(brdr(0.4, "solid", "black"))%>%
+#       set_background_color(1 , 1:ncol(df),"#fff2ba")
+#       
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;*`r tn1(paste0("Variation of Alpha by Month and Hour of Day"))`*
+
+\newpage
+### Shear by Wind Direction
+
+```{r warning = FALSE,echo=FALSE,message = FALSE}
+tryCatch({
+image_read(paste0(direction_path, "/", "ByDirection-Shear-WindRose.png")) %>%
+    image_scale("x400") %>%
+    image_border(color = "#CCCCCC",  
+                geometry = "0.5x0.5+3+0") -> windrose  
+image_append(windrose)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+
+```
+
+*Figure 1.9 Directional Variation of Shear*
+
+
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+table_list$powerlawtable %>% 
+  filter(`Combination` == comb_path) %>% 
+  select(-c("Combination")) %>% 
+  pivot_longer(-Direction) %>% 
+  mutate(Direction = Direction  %>% fct_rev()) -> df
+df %>% drop_na() -> df
+df %>%
+  ggplot(aes(name,Direction, fill = value)) +
+  geom_tile() +
+  scale_fill_continuous(high = "#F9BD53", low = "#F1F1F1")+
+  geom_text(aes(label = format(round(df$value, 3))), color = "black") +
+  scale_x_discrete(position = "top") +
+  labs(x = NULL,
+       y = NULL,
+       fill= "Power Law\nShear Alpha\n") +
+  theme(panel.grid.major = element_blank(),
+        panel.grid.minor = element_blank(),
+        panel.border = element_rect(fill=NA,color="white", size=0.5, linetype="solid"),
+        axis.line = element_blank(),
+        axis.ticks = element_blank(),
+        panel.background = element_rect(fill="white"),
+        plot.background = element_rect(fill="white"),
+        legend.position = "right",
+        legend.title = element_text(face = "bold", size =10),
+        axis.text = element_text(color="black", size=14) ) -> bydirection_table
+ggsave(paste0(session_token, "/bydirection_table.jpg"),bydirection_table,width=30,height=20,units="cm")-> bydirection_table_saved_plot#Centre align table
+ image_read(paste0(session_token, "/bydirection_table.jpg")) %>% image_scale("x1200") #Centre align table
+# } else {
+# print("UPLOADED FILE DOESN'T HAVE A WIND DIRECTION COLUMN")
+# }
+
+# df <- as_hux(df)
+
+# df %>%
+#       set_all_padding(10) %>%
+#       set_outer_padding(0) %>%
+#       set_width(0.6) %>%
+#       set_position("center")%>%
+#       map_align(by_cols("center", "center", "center", "center"))%>%
+#       set_col_width(c(0.5))%>%
+#       set_all_borders(brdr(0.4, "solid", "black"))%>%
+#       set_background_color(1 , 1:ncol(df),"#8F00FF")
+
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *`r tn1(paste0("Variation of Alpha Based on Direction Sector"))`*
+
+
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+tryCatch({
+image_read(paste0(direction_path, "/","ByDirection-Diurnal-Proportional-Plot.png")) %>%
+  image_scale("x1000") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5+4+0") -> bydir
+
+image_append(bydir)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *Figure 1.10 Proportional Plot of Directional Shear Variation*
+
+
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+tryCatch({
+image_read(paste0(by_direction_distribution_path, "/","ByDirection-Distribution-plots.png")) %>%
+  image_scale("x1000") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") -> bydir
+
+image_append(bydir)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;  *Figure 1.11 Frequency Distribution Plot of Directional Shear Variation*
+
+
+\newpage
+
+### Time Series Shear
+
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+tryCatch({
+image_read(paste0(timestamp_path, "/","ByTimestamp-Histogram-Plot.png")) %>%
+  image_scale("x1000") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") -> time
+
+image_append(time)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *Figure 1.12 Frequency Distribution of Shear*
+
+```{r warning = FALSE,echo=FALSE, message = FALSE}
+tryCatch({
+image_read(paste0(by_timestamp_path, "/","ByTimestamp-Alpha-TimeSeries-Plot.png")) %>%
+  image_scale("x1000") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") -> time1
+
+image_append(time1)
+},error = function(e){
+  image_read("error_plot.png") %>%
+  image_border(color = "#404041",
+             geometry = "0.5x0.5") %>% image_append()
+
+})
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *Figure 1.13 `r paste0("Time Series Variation of Power Law Shear Alpha")`*
+
+\newpage
+
+## Sheared Wind Speeds at Target Height
+### Overview of Target Height Wind Speeds
+
+The sheared MoMM wind speeds at the target heights estimated from all the approaches are shown below.
+
+### Target Height - `r paste0(select_height,"m")`
+
+```{r results='asis', create-markdown-chunks-dynamically, include=FALSE, echo=TRUE}
+out = NULL
+for (i in 1:length(new_heights)) {
+  paste0(session_token,"/Shear Analysis/01 Plots/Extrapolation-Outputs/",systems_name,"-TargetHeightWindSpeed-Plot-",new_heights[i],".png") -> shear_img
+    # shear_img <- paste0("windcompcomb",i,".png")
+    knit_expanded_1 <- paste0("\n```{r results='asis', echo = FALSE}\n\ncat(paste0('#### 1.4.2.",i," Target Height ', new_heights[",i,"],'m'))\n\n```")
+    knit_expanded <- paste0("\n```{r results='asis', echo = FALSE}\n\n image_append(image_read('",shear_img,"') %>% image_scale('x1000') %>% image_border(color = '#404041',geometry = '0.5x0.5'))\n\n```")
+    # knit_expanded_2 <- paste0("\n```{r results='asis', echo = FALSE}\n\ncat(paste0('Wind Speed estimates based on different approaches considered for ', new_heights[",i,"],'m'))\n\n```")
+    out = c(out, knit_expanded_1,knit_expanded)
+   
+}
+```
+`r paste(knit(text = out), collapse = '\n')`
+
+*Figure 1.14 `r paste0("Wind Speed Estimates Based on Different Approaches Considered (Power Law) for ",new_heights2,"m")` *
+
+```{r echo=FALSE,warning=FALSE,results='asis'}
+
+sum_report <- tables_info$sum_report
+
+# checkbox_data[-1] -> checkbox_data
+# checkbox_data %>% sort() -> checkbox_data->>checkbox_data_super
+
+c("Timestamp","Constant","Constant", "Month", "Month", "Hour", "Hour", "Month Hour" ,"Direction") -> shearmethods
+shearmethods %>% tibble() ->shearmethods
+shearmethods -> shearmethods
+shearmethods %>% t() -> shearmethods
+# matrix(shearmethods,ncol = 10) %>%
+#   as_tibble() -> shearmethods_df
+
+c("[m/s]", "[m/s]", "[m/s]", "[m/s]", "[m/s]", "[m/s]" ,"[m/s]","[m/s]","[m/s]") -> tableunits
+tableunits %>% tibble() ->tableunits
+tableunits -> tableunits
+tableunits %>% t() -> tableunits
+
+# matrix(tableunits,ncol = 10) %>% 
+#   as_tibble() -> tableunits_df
+
+
+c("Power \nlaw", "Log \nlaw", "Power\n law", "Power\n law", "Log\nlaw", "Power\n law","Log \nlaw", "Power\n law", "Power\n law") -> tablelaws
+tablelaws %>% tibble() ->tablelaws
+tablelaws -> tablelaws
+tablelaws %>% t() -> tablelaws
+
+rbind(shearmethods, tableunits, tablelaws)  -> sheartable_mul 
+
+
+cbind(c("Target Height","[m]"," "),c("Combination","[m]"," "), sheartable_mul) -> sheartable_mul
+master_tab_new$`Height [M]` %>% unique() %>% sort() -> heights
+
+master_tab_new$Combination %>% unique() -> comb
+
+for (i in 1:length(comb)) {
+  for(j in 1:length(heights)){
+    sum_report %>% 
+      filter(`Combination` == comb[i]) %>% 
+      filter(`Height [M]` == heights[j]) %>% pull(`MoMM [m/s]`) %>% round(3) -> vec
+    
+    c(heights[j], comb[i], vec)-> momm
+    sheartable_mul %>% rbind(momm)-> sheartable_mul
+  }
+}
+sheartable_mul %>% as.tibble() -> sheartable_mul
+std_border = fp_border(color="black")
+
+flextable(sheartable_mul) %>% 
+  merge_h(i = 1) %>% 
+  flextable::align(align = "center", part = "all") %>%
+  flextable::width(j = 1, width = 0.5) %>%
+  flextable::width(j = 2, width = 1.5) %>%
+  flextable::width(j = c(3, 11), width = 0.5) %>%
+  flextable::delete_part(part = "header") %>% 
+  flextable::font(fontname = "Poppins") %>%
+  bg(1:3 , 1:ncol(sheartable_mul),bg = "#FCF1DA") %>% 
+  hline( part="all", border = std_border ) %>% 
+  vline( part="all", border = std_border ) %>% 
+  fontsize( size = 9) %>% 
+  align_text_col(align = "center") %>%  
+  border_outer(  border = std_border , part = "all") -> df1
+df1 %>% 
+  padding(padding = 0, part = "all") 
+
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *`r tn1(paste0("Wind Speed Estimates for Different Approaches at Target Heights"))`*
+
+\newpage
+
+### Selection of Methods
+The following methods were taken into consideration for estimating the sheared wind speeds at the respective target heights.
+```{r echo=FALSE,warning=FALSE,results='asis'}
+sum_selected_report <- tables_info$sum_selected_report
+
+c("Timestamp","Constant","Constant", "Month", "Month", "Hour", "Hour", "Month Hour" ,"Direction") -> shearmethods
+shearmethods %>% tibble() ->shearmethods
+shearmethods %>% t() -> shearmethods
+
+c("[m/s]", "[m/s]", "[m/s]", "[m/s]", "[m/s]", "[m/s]" ,"[m/s]","[m/s]","[m/s]") -> tableunits
+tableunits %>% tibble() ->tableunits
+tableunits %>% t() -> tableunits
+
+
+c("Power \nlaw", "Log \nlaw", "Power\n law", "Power\n law", "Log\nlaw", "Power\n law","Log \nlaw", "Power\n law", "Power\n law") -> tablelaws
+tablelaws %>% tibble() ->tablelaws
+tablelaws %>% t() -> tablelaws
+
+rbind(shearmethods, tableunits, tablelaws)  -> sheartable_mul 
+
+
+cbind(c("Target Height","[m]"," "),c("Combination","[m]"," "), sheartable_mul) -> sheartable_mul
+master_tab_new$`Height [M]` %>% unique() %>% sort() -> heights
+master_tab_new$Combination %>% unique() -> comb
+for (i in 1:length(comb)) {
+  for(j in 1:length(heights)){
+    sum_report %>% 
+      filter(`Combination` == comb[i]) %>% 
+      filter(`Height [M]` == heights[j]) %>% pull(`MoMM [m/s]`) %>% round(3) -> vec
+    
+    c(heights[j], comb[i], vec)-> momm
+    sheartable_mul %>% rbind(momm)-> sheartable_mul
+  }
+}
+
+sheartable_mul %>% as.tibble() -> sheartable_mul
+std_border = fp_border(color="black")
+
+flextable(sheartable_mul) %>% 
+  merge_h(i = 1) %>% 
+  flextable::align(align = "center", part = "all") %>%
+  flextable::width(j = 1, width = 0.5) %>%
+  flextable::width(j = 2, width = 1.5) %>%
+  flextable::width(j = c(3, sheartable_mul %>% ncol()), width = 0.5) %>%
+  flextable::delete_part(part = "header") %>% 
+  flextable::font(fontname = "Poppins") %>%
+  bg(1:3 , 1:ncol(sheartable_mul),bg = "#FCF1DA") %>% 
+  hline( part="all", border = std_border ) %>% 
+  vline( part="all", border = std_border ) %>% 
+  fontsize( size = 9) %>% 
+  align_text_col(align = "center") %>%  
+  border_outer(  border = std_border , part = "all") -> df1
+
+setdiff((1:(length(comb) * 9)), checkbox_data) -> excluded
+
+for(k in 1:length(comb))
+{
+  excluded[excluded > ((k-1)*9) & excluded <= (k*9)] + 2 - ((k-1)*9) -> col_ex
+  
+  (3 + (k*length(heights))) -> tot_rows
+  
+  c(1:tot_rows) %>% tail(length(heights)) -> row_ex
+    
+  df1 %>% 
+    bg(i = row_ex, j = col_ex, bg = "#D54B3E") -> df1
+}
+
+df1 %>% 
+  padding(padding = 0, part = "all")
+
+```
+ 
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *`r tn1(paste0("Methods Selected for Wind Speed Estimation at Target Heights"))`*
+ 
+### Final Sheared Wind Speeds
+
+An ensembling of the selected methods were used to estimate the sheared wind speed at the target height.
+```{r echo=FALSE,warning=FALSE,results='asis'}
+
+df <- tables_info$basic_info
+
+names(df) <- gsub("\\.", " ", names(df))
+std_border = fp_border(color="black")
+df <- as_hux(df)
+
+df %>%
+      set_all_padding(10) %>%
+      set_outer_padding(0) %>%
+      set_width(0.6) %>%
+      set_position("center")%>%
+      map_align(by_cols("center", "center", "center", "center"))%>%
+      set_col_width(c(0.5))%>%
+      set_all_borders(brdr(0.4, "solid", "black"))%>%
+      set_align(everywhere,everywhere, "centre") %>%
+      set_background_color(1 , 1:ncol(df),"#FCF1DA") -> df1
+df1 %>% 
+    flextable::flextable(cwidth = 1.2,cheight = 0.5) %>%  
+    delete_part( part = "header") %>% 
+    flextable::font(fontname = "Poppins") %>%
+    bg(1 , 1:ncol(df1),bg = "#FCF1DA") %>% 
+    hline( part="all", border = std_border ) %>% 
+    vline( part="all", border = std_border ) %>% 
+    fontsize( size = 9) %>% 
+    align_text_col(align = "center") %>% 
+    border_outer(  border = std_border , part = "all") -> df1
+
+df1 <- merge_v(df1, j = "Measurement System")
+df1 <- merge_v(df1, j = "System Heights [m]")
+
+df1 %>% 
+  padding(padding = 0, part = "all") 
+
+```
+
+&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp; *`r tn1(paste0("Final Sheared Wind Speeds at Target Heights"))`*
+
+\newpage
+
+
+# REFERENCES
+\
+  1. &emsp;Data provided by the Client by email
+
+\
+
+
+\newpage
+
+#	BACKGROUND TO WIND PIONEERS
+## Overview
+### About 
+Wind Pioneers is a specialist venture which partners with wind developers to help develop investment-ready wind farm sites. Wind Pioneers provides a range of pre-construction wind analyses and assessments that are necessary to find, measure and evaluate prospective sites from origination through to financial close. The company is UK-registered and provides services out an engineering base in Bangalore, India.Since its formation in 2016, Wind Pioneers have undertaken the following scopes of work across Asia Pacific:
+
+  *	Site finding exercises for the whole of Thailand and Indonesia
+  *	Feasibility study at sites in Australia, Cambodia, Japan, Malaysia, Myanmar, Philippines, Thailand, and Indonesia
+  *	Site condition assessments in Southeast Asia
+  *	40+ wind farm designs and optimisations at sites ranging from 8MW to 1500MW in size
+  *	Mapping and Digitisation of GIS data relating to 25 different classes of development constraints
+  * Wind measurement system commissioning support
+  *	Funnel mechanisms and other complex influences of wind resources
+  *	Calibration of nation-wide wind maps using publicly available data in India, Thailand and Indonesia
+  *	Review and Mapping of technical risks associated with typhoons, earthquakes and UXO
+  *	Study of month-ahead forecasting accuracy
+  *	High-level design and sizing of large hybrid wind and solar project for off-grid application
+  *	Site comparison and ranking studies
+
+```{r warning = FALSE,echo=FALSE, message = FALSE, fig.align = "center"}
+
+image_read("www/world_map.png") %>%
+  image_scale("x120")-> worldmap
+  # image_border(color = "#404041",
+  #              geometry = "0.5x0.5+4+0") 
+
+image_append(worldmap)
+
+```
+
+*	Wind Pioneers is happy to discuss its technical approaches with interested parties.
+* Please contact info@wind-pioneers.com 
